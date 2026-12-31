@@ -67,7 +67,6 @@ interface HabitDao {
     """)
     fun getHabitHistory(habitId: Int): Flow<List<HabitRecordEntity>>
 
-    // ALL RECORDS FOR A USER
     @Query("""
         SELECT habit_records.*
         FROM habit_records
@@ -90,4 +89,15 @@ interface HabitDao {
 
     @Query("SELECT * FROM reminders WHERE habitId = :habitId")
     fun getReminders(habitId: Int): Flow<List<ReminderEntity>>
+
+    // ALL REMINDERS FOR A USER
+    @Query("""
+        SELECT reminders.*
+        FROM reminders
+        INNER JOIN habits
+        ON reminders.habitId = habits.habitId
+        WHERE habits.userId = :userId
+        ORDER BY reminders.hour ASC, reminders.minute ASC
+    """)
+    fun getUserReminders(userId: Int): Flow<List<ReminderEntity>>
 }

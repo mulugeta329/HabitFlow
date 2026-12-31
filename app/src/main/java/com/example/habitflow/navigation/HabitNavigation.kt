@@ -1,40 +1,35 @@
 
 package com.example.habitflow.navigation
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.habitflow.data.entity.HabitEntity
-import com.example.habitflow.data.repository.HabitRepository
+import androidx.navigation.navArgument
 import com.example.habitflow.ui.screens.*
 import com.example.habitflow.viewmodel.HabitViewModel
-import com.example.habitflow.viewmodel.HabitViewModelFactory
 
 @Composable
-fun HabitNavigation(repository: HabitRepository) {
+fun HabitNavigation(viewModel: HabitViewModel) {
 
     val navController = rememberNavController()
 
-    val habitViewModel: HabitViewModel = viewModel(
-        factory = HabitViewModelFactory(repository)
-    )
-
-    val habits by habitViewModel.habits.collectAsState()
-    val progressRecords by habitViewModel.progressRecords.collectAsState()
+    val habits by viewModel.habits.collectAsState()
+    val progressRecords by viewModel.progressRecords.collectAsState()
+    val reminders by viewModel.reminders.collectAsState()
 
     var currentUserId by remember { mutableIntStateOf(0) }
     var currentUserName by remember { mutableStateOf("") }
+    var currentUserEmail by remember { mutableStateOf("") }
     var loginError by remember { mutableStateOf("") }
 
-    var selectedHabit by remember {
-        mutableStateOf<HabitEntity?>(null)
-    }
-
-    var isHabitCompleted by remember {
-        mutableStateOf(false)
+    LaunchedEffect(currentUserId) {
+        if (currentUserId != 0) {
+            viewModel.loadHabits(currentUserId)
+            viewModel.loadProgress(currentUserId)
+            viewModel.loadReminders(currentUserId)
+        }
     }
 
     NavHost(
@@ -42,33 +37,37 @@ fun HabitNavigation(repository: HabitRepository) {
         startDestination = "login"
     ) {
 
+        // LOGIN
         composable("login") {
+
             LoginScreen(
                 errorMessage = loginError,
+
                 onLoginClick = { email, password ->
-                    loginError = "Checking your account..."
 
-                    habitViewModel.loginUser(email, password) { user ->
-                        if (user != null) {
-                            currentUserId = user.userId
-                            currentUserName = user.fullName
+                    if (email.isBlank() || password.isBlank()) {
+                        loginError = "Please enter email and password."
+                    } else {
+                        viewModel.loginUser(email, password) { user ->
 
-                            habitViewModel.loadHabits(user.userId)
-                            habitViewModel.loadProgress(user.userId)
+                            if (user != null) {
+                                currentUserId = user.userId
+                                currentUserName = user.fullName
+                                currentUserEmail = user.email
+                                loginError = ""
 
-                            loginError = ""
-
-                            navController.navigate("dashboard") {
-                                popUpTo("login") {
-                                    inclusive = true
+                                navController.navigate("dashboard") {
+                                    popUpTo("login") {
+                                        inclusive = true
+                                    }
                                 }
+                            } else {
+                                loginError = "Invalid email or password."
                             }
-                        } else {
-                            loginError =
-                                "Incorrect email or password. Please try again."
                         }
                     }
                 },
+
                 onRegisterClick = {
                     loginError = ""
                     navController.navigate("register")
@@ -76,104 +75,212 @@ fun HabitNavigation(repository: HabitRepository) {
             )
         }
 
+        // REGISTER
         composable("register") {
+
             RegisterScreen(
                 onRegisterClick = { fullName, email, password ->
-                    habitViewModel.registerUser(
-                        fullName,
-                        email,
-                        password
-                    ) { userId ->
-                        if (userId != null) {
-                            currentUserId = userId.toInt()
-                            currentUserName = fullName
 
-                            habitViewModel.loadHabits(userId.toInt())
-                            habitViewModel.loadProgress(userId.toInt())
+                    if (
+                        fullName.isNotBlank() &&
+                        email.isNotBlank() &&
+                        password.isNotBlank()
+                    ) {
+                        viewModel.registerUser(
+                            fullName,
+                            email,
+                            password
+                        ) { registeredId ->
 
-                            navController.navigate("dashboard") {
-                                popUpTo("login") {
-                                    inclusive = true
+                            if (registeredId != null) {
+                                currentUserId = registeredId.toInt()
+                                currentUserName = fullName
+                                currentUserEmail = email
+
+                                navController.navigate("dashboard") {
+                                    popUpTo("login") {
+                                        inclusive = true
+                                    }
                                 }
                             }
                         }
                     }
                 },
+
                 onLoginClick = {
                     navController.popBackStack()
                 }
             )
         }
 
+        // DASHBOARD
         composable("dashboard") {
+
             DashboardScreen(
                 userName = currentUserName,
                 habits = habits,
+
                 onAddHabitClick = {
-                    navController.navigate("addHabit")
+                    navController.navigate("add_habit")
                 },
+
                 onHabitClick = { habit ->
-                    selectedHabit = habit
-                    isHabitCompleted = false
-
-                    habitViewModel.checkHabitCompletion(
-                        habit.habitId
-                    ) { completed ->
-                        isHabitCompleted = completed
-                    }
-
-                    navController.navigate("habitDetails")
+                    navController.navigate(
+                        "habit_details/${habit.habitId}"
+                    )
                 },
+
                 onProgressClick = {
                     navController.navigate("progress")
                 },
+
+                onRemindersClick = {
+                    navController.navigate("reminders")
+                },
+
                 getHabitStreak = { habitId ->
-                    habitViewModel.getHabitStreak(habitId)
+                    viewModel.getHabitStreak(habitId)
                 }
             )
         }
 
-        composable("addHabit") {
+        // ADD HABIT
+        composable("add_habit") {
+
             AddHabitScreen(
                 userId = currentUserId,
+
                 onSaveClick = { habit ->
-                    habitViewModel.addHabit(habit)
+                    viewModel.addHabit(habit)
                     navController.popBackStack()
                 },
+
                 onCancelClick = {
                     navController.popBackStack()
                 }
             )
         }
 
-        composable("habitDetails") {
-            val habit = selectedHabit
+        // HABIT DETAILS
+        composable(
+            route = "habit_details/{habitId}",
+            arguments = listOf(
+                navArgument("habitId") {
+                    type = NavType.IntType
+                }
+            )
+        ) { entry ->
 
-            if (habit != null) {
+            val habitId =
+                entry.arguments?.getInt("habitId") ?: 0
+
+            val selectedHabit = habits.firstOrNull {
+                it.habitId == habitId
+            }
+
+            var isCompleted by remember(habitId) {
+                mutableStateOf(false)
+            }
+
+            LaunchedEffect(habitId) {
+                viewModel.checkHabitCompletion(habitId) {
+                    isCompleted = it
+                }
+            }
+
+            if (selectedHabit != null) {
+
                 HabitDetailsScreen(
-                    habit = habit,
-                    isCompleted = isHabitCompleted,
+                    habit = selectedHabit,
+                    isCompleted = isCompleted,
+
                     onCompleteClick = {
-                        habitViewModel.completeHabit(habit.habitId)
-                        isHabitCompleted = true
+                        if (!isCompleted) {
+                            viewModel.completeHabit(habitId)
+                            isCompleted = true
+                        }
                     },
+
                     onDeleteClick = {
-                        habitViewModel.deleteHabit(habit)
-                        selectedHabit = null
+                        viewModel.deleteHabit(selectedHabit)
                         navController.popBackStack()
                     },
+
                     onBackClick = {
                         navController.popBackStack()
                     }
                 )
-            } else {
-                Text("Habit not found.")
             }
         }
 
+        // PROGRESS
         composable("progress") {
+
             ProgressScreen(
                 records = progressRecords
+            )
+        }
+
+        // REMINDERS
+        composable("reminders") {
+
+            ReminderScreen(
+                reminders = reminders,
+
+                onAddReminderClick = {
+                    navController.navigate("add_reminder")
+                },
+
+                onToggleReminder = { reminder ->
+                    viewModel.updateReminder(
+                        reminder.copy(
+                            isEnabled = !reminder.isEnabled
+                        )
+                    )
+                },
+
+                onDeleteReminder = { reminder ->
+                    viewModel.deleteReminder(reminder)
+                }
+            )
+        }
+
+        // ADD REMINDER
+        composable("add_reminder") {
+
+            AddReminderScreen(
+                habits = habits,
+
+                onSaveReminder = { reminder ->
+                    viewModel.addReminder(reminder)
+                    navController.popBackStack()
+                },
+
+                onCancel = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // SETTINGS
+        composable("settings") {
+
+            SettingsScreen(
+                userName = currentUserName,
+                userEmail = currentUserEmail,
+
+                onLogoutClick = {
+                    currentUserId = 0
+                    currentUserName = ""
+                    currentUserEmail = ""
+                    loginError = ""
+
+                    navController.navigate("login") {
+                        popUpTo("dashboard") {
+                            inclusive = true
+                        }
+                    }
+                }
             )
         }
     }

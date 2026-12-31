@@ -21,6 +21,7 @@ fun DashboardScreen(
     onAddHabitClick: () -> Unit,
     onHabitClick: (HabitEntity) -> Unit,
     onProgressClick: () -> Unit,
+    onRemindersClick: () -> Unit,
     getHabitStreak: (Int) -> Int = { 0 }
 ) {
     Column(
@@ -75,6 +76,18 @@ fun DashboardScreen(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text("View My Progress")
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = onRemindersClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("My Reminders")
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -144,10 +157,7 @@ fun DashboardScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "🔥",
-                                    fontSize = 20.sp
-                                )
+                                Text("🔥", fontSize = 20.sp)
 
                                 Spacer(modifier = Modifier.width(8.dp))
 

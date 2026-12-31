@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.habitflow.data.PasswordHasher
 import com.example.habitflow.data.entity.HabitEntity
 import com.example.habitflow.data.entity.HabitRecordEntity
+import com.example.habitflow.data.entity.ReminderEntity
 import com.example.habitflow.data.entity.UserEntity
 import com.example.habitflow.data.repository.HabitRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,13 @@ class HabitViewModel(
 
     val progressRecords: StateFlow<List<HabitRecordEntity>> =
         _progressRecords.asStateFlow()
+
+    // REMINDER STATE
+    private val _reminders =
+        MutableStateFlow<List<ReminderEntity>>(emptyList())
+
+    val reminders: StateFlow<List<ReminderEntity>> =
+        _reminders.asStateFlow()
 
     private fun getTodayDate(): String {
         return SimpleDateFormat(
@@ -122,6 +130,37 @@ class HabitViewModel(
                 .collectLatest {
                     _progressRecords.value = it
                 }
+        }
+    }
+
+    // LOAD REMINDERS FOR A USER
+    fun loadReminders(userId: Int) {
+        viewModelScope.launch {
+            repository.getUserReminders(userId)
+                .collectLatest {
+                    _reminders.value = it
+                }
+        }
+    }
+
+    // ADD REMINDER
+    fun addReminder(reminder: ReminderEntity) {
+        viewModelScope.launch {
+            repository.insertReminder(reminder)
+        }
+    }
+
+    // UPDATE REMINDER
+    fun updateReminder(reminder: ReminderEntity) {
+        viewModelScope.launch {
+            repository.updateReminder(reminder)
+        }
+    }
+
+    // DELETE REMINDER
+    fun deleteReminder(reminder: ReminderEntity) {
+        viewModelScope.launch {
+            repository.deleteReminder(reminder)
         }
     }
 

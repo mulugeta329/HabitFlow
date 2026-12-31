@@ -66,4 +66,7 @@ class HabitRepository(
 
     fun getReminders(habitId: Int): Flow<List<ReminderEntity>> =
         habitDao.getReminders(habitId)
+
+    fun getUserReminders(userId: Int): Flow<List<ReminderEntity>> =
+        habitDao.getUserReminders(userId)
 }
