@@ -126,6 +126,9 @@ fun HabitNavigation(repository: HabitRepository) {
                 },
                 onProgressClick = {
                     navController.navigate("progress")
+                },
+                getHabitStreak = { habitId ->
+                    habitViewModel.getHabitStreak(habitId)
                 }
             )
         }
