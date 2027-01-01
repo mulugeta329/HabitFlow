@@ -90,7 +90,6 @@ interface HabitDao {
     @Query("SELECT * FROM reminders WHERE habitId = :habitId")
     fun getReminders(habitId: Int): Flow<List<ReminderEntity>>
 
-    // ALL REMINDERS FOR A USER
     @Query("""
         SELECT reminders.*
         FROM reminders
@@ -100,4 +99,8 @@ interface HabitDao {
         ORDER BY reminders.hour ASC, reminders.minute ASC
     """)
     fun getUserReminders(userId: Int): Flow<List<ReminderEntity>>
+
+    // ALL REMINDERS - USED AFTER DEVICE RESTART
+    @Query("SELECT * FROM reminders")
+    fun getAllReminders(): Flow<List<ReminderEntity>>
 }

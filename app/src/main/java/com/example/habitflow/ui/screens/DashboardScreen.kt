@@ -22,18 +22,29 @@ fun DashboardScreen(
     onHabitClick: (HabitEntity) -> Unit,
     onProgressClick: () -> Unit,
     onRemindersClick: () -> Unit,
-    getHabitStreak: (Int) -> Int = { 0 }
+    getHabitStreak: (Int) -> Int = { 0 },
+    onSettingsClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(20.dp)
     ) {
-        Text(
-            text = "Hello, $userName!",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Hello, $userName!",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            TextButton(onClick = onSettingsClick) {
+                Text("Settings")
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -51,9 +62,7 @@ fun DashboardScreen(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
             )
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp)
-            ) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 Text(
                     text = "Your Habits",
                     fontSize = 22.sp,
@@ -61,7 +70,6 @@ fun DashboardScreen(
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
-
                 Text("${habits.size} active habits")
             }
         }
@@ -130,7 +138,6 @@ fun DashboardScreen(
                     habits,
                     key = { it.habitId }
                 ) { habit ->
-
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onHabitClick(habit) },

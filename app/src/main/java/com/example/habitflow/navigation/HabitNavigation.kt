@@ -1,12 +1,13 @@
-
 package com.example.habitflow.navigation
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.habitflow.notifications.ReminderScheduler
 import com.example.habitflow.ui.screens.*
 import com.example.habitflow.viewmodel.HabitViewModel
 
@@ -14,6 +15,7 @@ import com.example.habitflow.viewmodel.HabitViewModel
 fun HabitNavigation(viewModel: HabitViewModel) {
 
     val navController = rememberNavController()
+    val context = LocalContext.current
 
     val habits by viewModel.habits.collectAsState()
     val progressRecords by viewModel.progressRecords.collectAsState()
@@ -39,17 +41,13 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // LOGIN
         composable("login") {
-
             LoginScreen(
                 errorMessage = loginError,
-
                 onLoginClick = { email, password ->
-
                     if (email.isBlank() || password.isBlank()) {
                         loginError = "Please enter email and password."
                     } else {
                         viewModel.loginUser(email, password) { user ->
-
                             if (user != null) {
                                 currentUserId = user.userId
                                 currentUserName = user.fullName
@@ -67,7 +65,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
                         }
                     }
                 },
-
                 onRegisterClick = {
                     loginError = ""
                     navController.navigate("register")
@@ -77,10 +74,8 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // REGISTER
         composable("register") {
-
             RegisterScreen(
                 onRegisterClick = { fullName, email, password ->
-
                     if (
                         fullName.isNotBlank() &&
                         email.isNotBlank() &&
@@ -106,7 +101,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
                         }
                     }
                 },
-
                 onLoginClick = {
                     navController.popBackStack()
                 }
@@ -115,7 +109,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // DASHBOARD
         composable("dashboard") {
-
             DashboardScreen(
                 userName = currentUserName,
                 habits = habits,
@@ -140,21 +133,22 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
                 getHabitStreak = { habitId ->
                     viewModel.getHabitStreak(habitId)
+                },
+
+                onSettingsClick = {
+                    navController.navigate("settings")
                 }
             )
         }
 
         // ADD HABIT
         composable("add_habit") {
-
             AddHabitScreen(
                 userId = currentUserId,
-
                 onSaveClick = { habit ->
                     viewModel.addHabit(habit)
                     navController.popBackStack()
                 },
-
                 onCancelClick = {
                     navController.popBackStack()
                 }
@@ -174,9 +168,8 @@ fun HabitNavigation(viewModel: HabitViewModel) {
             val habitId =
                 entry.arguments?.getInt("habitId") ?: 0
 
-            val selectedHabit = habits.firstOrNull {
-                it.habitId == habitId
-            }
+            val selectedHabit =
+                habits.firstOrNull { it.habitId == habitId }
 
             var isCompleted by remember(habitId) {
                 mutableStateOf(false)
@@ -189,7 +182,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
             }
 
             if (selectedHabit != null) {
-
                 HabitDetailsScreen(
                     habit = selectedHabit,
                     isCompleted = isCompleted,
@@ -215,7 +207,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // PROGRESS
         composable("progress") {
-
             ProgressScreen(
                 records = progressRecords
             )
@@ -223,7 +214,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // REMINDERS
         composable("reminders") {
-
             ReminderScreen(
                 reminders = reminders,
 
@@ -232,14 +222,40 @@ fun HabitNavigation(viewModel: HabitViewModel) {
                 },
 
                 onToggleReminder = { reminder ->
-                    viewModel.updateReminder(
-                        reminder.copy(
-                            isEnabled = !reminder.isEnabled
-                        )
+
+                    val updatedReminder = reminder.copy(
+                        isEnabled = !reminder.isEnabled
                     )
+
+                    viewModel.updateReminder(updatedReminder)
+
+                    if (updatedReminder.isEnabled) {
+                        val habit = habits.firstOrNull {
+                            it.habitId == reminder.habitId
+                        }
+
+                        if (habit != null) {
+                            ReminderScheduler.scheduleDaily(
+                                context = context,
+                                reminder = updatedReminder,
+                                habitTitle = habit.title
+                            )
+                        }
+                    } else {
+                        ReminderScheduler.cancel(
+                            context = context,
+                            reminderId = reminder.reminderId
+                        )
+                    }
                 },
 
                 onDeleteReminder = { reminder ->
+
+                    ReminderScheduler.cancel(
+                        context = context,
+                        reminderId = reminder.reminderId
+                    )
+
                     viewModel.deleteReminder(reminder)
                 }
             )
@@ -247,13 +263,32 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // ADD REMINDER
         composable("add_reminder") {
-
             AddReminderScreen(
                 habits = habits,
 
                 onSaveReminder = { reminder ->
-                    viewModel.addReminder(reminder)
-                    navController.popBackStack()
+
+                    viewModel.addReminder(reminder) { savedReminder ->
+
+                        if (savedReminder != null) {
+
+                            if (savedReminder.isEnabled) {
+                                val habit = habits.firstOrNull {
+                                    it.habitId == savedReminder.habitId
+                                }
+
+                                if (habit != null) {
+                                    ReminderScheduler.scheduleDaily(
+                                        context = context,
+                                        reminder = savedReminder,
+                                        habitTitle = habit.title
+                                    )
+                                }
+                            }
+
+                            navController.popBackStack()
+                        }
+                    }
                 },
 
                 onCancel = {
@@ -264,7 +299,6 @@ fun HabitNavigation(viewModel: HabitViewModel) {
 
         // SETTINGS
         composable("settings") {
-
             SettingsScreen(
                 userName = currentUserName,
                 userEmail = currentUserEmail,
